@@ -4959,7 +4959,7 @@ fn render_old_tree_windows<R>(
         percentage,
         is_swap_mode,
         |mapped, elem_geometry, geo, alpha, is_minimizing| {
-            let radius = mapped.corner_radius(geo.size.as_logical(), indicator_thickness);
+            let radius = mapped.corner_radius(geo.size.as_logical());
             if is_minimizing && indicator_thickness > 0 {
                 push(CosmicMappedRenderElement::FocusIndicator(
                     IndicatorShader::focus_element(
@@ -5349,7 +5349,7 @@ fn render_new_tree_windows<R>(
                                 .is_none_or(|n| n != &node_id) =>
                         {
                             mapped
-                                .corner_radius(geo.size.as_logical(), indicator_thickness)
+                                .corner_radius(geo.size.as_logical())
                                 .map(|val| (val as f64 * scale.x.min(scale.y)).round() as u8)
                         }
                         _ => theme

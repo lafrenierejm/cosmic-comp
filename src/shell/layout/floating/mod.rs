@@ -1657,7 +1657,7 @@ impl FloatingLayout {
 
             if focused == Some(elem) && !elem.is_maximized(false) {
                 let active_window_hint = crate::theme::active_window_hint(theme);
-                let radius = elem.corner_radius(geometry.size.as_logical(), indicator_thickness);
+                let radius = elem.corner_radius(geometry.size.as_logical());
 
                 if let Some((mode, resize)) = resize_indicator.as_mut() {
                     let mut resize_geometry = geometry;

@@ -148,9 +148,7 @@ impl MoveGrabState {
         );
 
         let active_window_hint = crate::theme::active_window_hint(theme);
-        let radius = self
-            .element()
-            .corner_radius(window_geo.size, self.indicator_thickness);
+        let radius = self.element().corner_radius(window_geo.size);
 
         if self.indicator_thickness > 0 {
             push(

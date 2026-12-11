@@ -936,7 +936,7 @@ impl CosmicStack {
         }
     }
 
-    pub fn corner_radius(&self, geometry_size: Size<i32, Logical>, default_radius: u8) -> [u8; 4] {
+    pub fn corner_radius(&self, geometry_size: Size<i32, Logical>) -> [u8; 4] {
         self.0.with_program(|p| {
             let active_window = &p.windows[p.active];
             let maximized = active_window.is_maximized(false);
@@ -952,7 +952,7 @@ impl CosmicStack {
             if !round {
                 let mut corners = active_window
                     .corner_radius(geometry_size)
-                    .unwrap_or([default_radius; 4]);
+                    .unwrap_or([0; 4]);
 
                 corners[0] = 0;
                 corners[1] = 0;

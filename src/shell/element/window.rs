@@ -648,58 +648,153 @@ impl CosmicWindow {
         });
     }
 
-    pub fn corner_radius(&self, geometry_size: Size<i32, Logical>, default_radius: u8) -> [u8; 4] {
+    pub fn corner_radius(&self, geometry_size: Size<i32, Logical>) -> [u8; 4] {
         self.0.with_program(|p| {
-            let has_ssd = p.has_ssd(false);
-            let is_tiled = p.is_tiled();
+            let theme_radii = p
+                .theme
+                .cosmic()
+                .radius_s()
+                .map(|x| if x < 4.0 { x } else { x + 4.0 })
+                .map(|x| x.round() as u8);
 
-            let clip = ((!is_tiled && p.appearance_conf.clip_floating_windows)
-                || (is_tiled && p.appearance_conf.clip_tiled_windows))
-                && !p.window.is_maximized(false);
-            let round = (!is_tiled || p.appearance_conf.clip_tiled_windows)
-                && !p.window.is_maximized(false);
-            let radii = if round {
-                {
-                    p.theme
-                        .cosmic()
-                        .radius_s()
-                        .map(|x| if x < 4.0 { x } else { x + 4.0 })
-                        .map(|x| x.round() as u8)
-                }
-            } else {
-                [0; 4]
-            };
-
-            match (has_ssd, clip) {
-                (has_ssd, true) => {
-                    let mut corners = p.window.corner_radius(geometry_size).unwrap_or(radii);
-
-                    corners[0] = if has_ssd {
-                        radii[0]
-                    } else {
-                        radii[0].max(corners[0])
-                    };
-                    corners[1] = if has_ssd {
-                        radii[1]
-                    } else {
-                        radii[1].max(corners[1])
-                    };
-                    corners[2] = radii[2].max(corners[2]);
-                    corners[3] = radii[3].max(corners[3]);
-
-                    corners
-                }
-                (true, false) => p
-                    .window
-                    .corner_radius(geometry_size)
-                    .map(|[_, _, c, d]| [radii[0], radii[1], c, d])
-                    .unwrap_or([radii[0], radii[1], default_radius, default_radius]),
-                (false, false) => p
-                    .window
-                    .corner_radius(geometry_size)
-                    .unwrap_or([default_radius; 4]),
-            }
+            window_corner_radius(
+                p.has_ssd(false),
+                p.is_tiled(),
+                p.window.is_maximized(false),
+                &p.appearance_conf,
+                theme_radii,
+                p.window.corner_radius(geometry_size),
+            )
         })
+    }
+}
+
+/// Computes the corner radii (top-left, top-right, bottom-right, bottom-left) of a window.
+///
+/// `theme_radii` are the radii dictated by the theme and `client_radii` are the radii the
+/// client requested through the corner radius protocol, if any.
+fn window_corner_radius(
+    has_ssd: bool,
+    is_tiled: bool,
+    is_maximized: bool,
+    appearance: &AppearanceConfig,
+    theme_radii: [u8; 4],
+    client_radii: Option<[u8; 4]>,
+) -> [u8; 4] {
+    let AppearanceConfig {
+        clip_floating_windows,
+        clip_tiled_windows,
+        ..
+    } = *appearance;
+
+    let clip =
+        ((!is_tiled && clip_floating_windows) || (is_tiled && clip_tiled_windows)) && !is_maximized;
+    let round = (!is_tiled || clip_tiled_windows) && !is_maximized;
+    let radii = if round { theme_radii } else { [0; 4] };
+
+    match (has_ssd, clip) {
+        (has_ssd, true) => {
+            let mut corners = client_radii.unwrap_or(radii);
+
+            corners[0] = if has_ssd {
+                radii[0]
+            } else {
+                radii[0].max(corners[0])
+            };
+            corners[1] = if has_ssd {
+                radii[1]
+            } else {
+                radii[1].max(corners[1])
+            };
+            corners[2] = radii[2].max(corners[2]);
+            corners[3] = radii[3].max(corners[3]);
+
+            corners
+        }
+        (true, false) => {
+            let [_, _, c, d] = client_radii.unwrap_or([0; 4]);
+            [radii[0], radii[1], c, d]
+        }
+        (false, false) => client_radii.unwrap_or([0; 4]),
+    }
+}
+
+#[cfg(test)]
+mod corner_radius_tests {
+    use super::*;
+
+    const THEME: [u8; 4] = [8, 8, 8, 8];
+
+    fn appearance(clip_tiled_windows: bool) -> AppearanceConfig {
+        AppearanceConfig {
+            clip_floating_windows: true,
+            clip_tiled_windows,
+            shadow_tiled_windows: false,
+        }
+    }
+
+    /// Calls `window_corner_radius` for a non-maximized window.
+    fn radius(
+        has_ssd: bool,
+        is_tiled: bool,
+        clip_tiled_windows: bool,
+        theme_radii: [u8; 4],
+        client_radii: Option<[u8; 4]>,
+    ) -> [u8; 4] {
+        window_corner_radius(
+            has_ssd,
+            is_tiled,
+            false,
+            &appearance(clip_tiled_windows),
+            theme_radii,
+            client_radii,
+        )
+    }
+
+    #[test]
+    fn unclipped_tiled_without_client_radius_is_square() {
+        // Regression: the bottom corners used to fall back to the indicator thickness.
+        for has_ssd in [false, true] {
+            assert_eq!(radius(has_ssd, true, false, [0; 4], None), [0; 4]);
+            // Theme radii must not leak through when tiled windows aren't clipped.
+            assert_eq!(radius(has_ssd, true, false, THEME, None), [0; 4]);
+        }
+    }
+
+    #[test]
+    fn unclipped_tiled_with_client_radius() {
+        let client = Some([3, 4, 5, 6]);
+        assert_eq!(radius(false, true, false, THEME, client), [3, 4, 5, 6]);
+        // With server-side decorations the top corners belong to the (square) header.
+        assert_eq!(radius(true, true, false, THEME, client), [0, 0, 5, 6]);
+    }
+
+    #[test]
+    fn clipped_without_client_radius_uses_theme() {
+        for has_ssd in [false, true] {
+            assert_eq!(radius(has_ssd, true, true, THEME, None), THEME);
+            assert_eq!(radius(has_ssd, false, false, THEME, None), THEME);
+        }
+    }
+
+    #[test]
+    fn clipped_with_client_radius_takes_max_with_theme() {
+        let client = Some([2, 12, 4, 16]);
+        assert_eq!(radius(false, true, true, THEME, client), [8, 12, 8, 16]);
+        // With server-side decorations the top corners are forced to the theme radii.
+        assert_eq!(radius(true, true, true, THEME, client), [8, 8, 8, 16]);
+    }
+
+    #[test]
+    fn maximized_is_square() {
+        for has_ssd in [false, true] {
+            for is_tiled in [false, true] {
+                assert_eq!(
+                    window_corner_radius(has_ssd, is_tiled, true, &appearance(true), THEME, None),
+                    [0; 4]
+                );
+            }
+        }
     }
 }
 
