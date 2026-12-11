@@ -670,10 +670,7 @@ impl CosmicStack {
                 return None;
             }
             let radii = if round {
-                p.theme
-                    .cosmic()
-                    .radius_s()
-                    .map(|x| if x < 4.0 { x } else { x + 4.0 })
+                crate::theme::window_radii(p.theme.cosmic())
                     .map(|x| (x * scale as f32).round() as u8)
             } else {
                 [0, 0, 0, 0]
@@ -742,11 +739,7 @@ impl CosmicStack {
             let maximized = p.windows[p.active].is_maximized(false);
             let round = (p.appearance_conf.clip_tiled_windows || !p.tiled) && !maximized;
             round.then(|| {
-                p.theme
-                    .cosmic()
-                    .radius_s()
-                    .map(|x| if x < 4.0 { x } else { x + 4.0 })
-                    .map(|x| x.round() as u8)
+                crate::theme::window_radii(p.theme.cosmic()).map(|x| x.round() as u8)
             })
         });
 
@@ -942,12 +935,7 @@ impl CosmicStack {
             let maximized = active_window.is_maximized(false);
 
             let round = (p.appearance_conf.clip_tiled_windows || !p.tiled) && !maximized;
-            let radii = p
-                .theme
-                .cosmic()
-                .radius_s()
-                .map(|x| if x < 4.0 { x } else { x + 4.0 })
-                .map(|val| val.round() as u8);
+            let radii = crate::theme::window_radii(p.theme.cosmic()).map(|val| val.round() as u8);
 
             if !round {
                 let mut corners = active_window
@@ -1296,11 +1284,7 @@ impl Decorations<CosmicStackInternal, Message> for DefaultDecorations {
         {
             Radius::from(0.0)
         } else {
-            let radii = stack
-                .theme
-                .cosmic()
-                .radius_s()
-                .map(|x| if x < 4.0 { x } else { x + 4.0 });
+            let radii = crate::theme::window_radii(stack.theme.cosmic());
             Radius::from([radii[0], radii[1], 0., 0.])
         };
         let group_focused = stack.group_focused;

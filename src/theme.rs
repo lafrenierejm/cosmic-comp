@@ -20,6 +20,12 @@ pub(crate) fn active_window_hint(theme: &Theme) -> palette::Srgba {
     }
 }
 
+/// Corner radii (top-left, top-right, bottom-right, bottom-left) of windows, derived from the
+/// theme's `radius_s`.
+pub(crate) fn window_radii(theme: &Theme) -> [f32; 4] {
+    theme.radius_s().map(|x| if x < 4.0 { x } else { x + 4.0 })
+}
+
 pub fn watch_theme(handle: LoopHandle<'_, State>) -> Result<(), cosmic_config::Error> {
     let theme = cosmic::theme::system_preference();
     cosmic::icon_theme::set_default(theme.cosmic().icon_theme.clone());

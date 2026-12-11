@@ -420,11 +420,7 @@ impl CosmicWindow {
             if !should_draw_shadow {
                 return None;
             }
-            let mut radii = p
-                .theme
-                .cosmic()
-                .radius_s()
-                .map(|x| if x < 4.0 { x } else { x + 4.0 })
+            let mut radii = crate::theme::window_radii(p.theme.cosmic())
                 .map(|x| (x * scale as f32).round() as u8);
             if has_ssd && !clip {
                 // bottom corners
@@ -485,11 +481,7 @@ impl CosmicWindow {
                 p.has_ssd(false),
                 p.is_tiled(),
                 p.window.is_maximized(false),
-                p.theme
-                    .cosmic()
-                    .radius_s()
-                    .map(|x| if x < 4.0 { x } else { x + 4.0 })
-                    .map(|x| x.round() as u8),
+                crate::theme::window_radii(p.theme.cosmic()).map(|x| x.round() as u8),
                 p.appearance_conf,
             )
         });
@@ -650,12 +642,7 @@ impl CosmicWindow {
 
     pub fn corner_radius(&self, geometry_size: Size<i32, Logical>) -> [u8; 4] {
         self.0.with_program(|p| {
-            let theme_radii = p
-                .theme
-                .cosmic()
-                .radius_s()
-                .map(|x| if x < 4.0 { x } else { x + 4.0 })
-                .map(|x| x.round() as u8);
+            let theme_radii = crate::theme::window_radii(p.theme.cosmic()).map(|x| x.round() as u8);
 
             window_corner_radius(
                 p.has_ssd(false),
